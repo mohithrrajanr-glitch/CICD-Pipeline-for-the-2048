@@ -2,7 +2,10 @@
 FROM public.ecr.aws/nginx/nginx:1.25
 
 # Copy the 2048 game files to the Nginx web root
-COPY . /usr/share/nginx/html
+COPY index.html /usr/share/nginx/html/
+COPY js/ /usr/share/nginx/html/js/
+COPY style/ /usr/share/nginx/html/style/
+COPY meta/ /usr/share/nginx/html/meta/
 
 # Expose the default Nginx HTTP port
 EXPOSE 80

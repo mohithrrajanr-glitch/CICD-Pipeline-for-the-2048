@@ -1,22 +1,35 @@
 version: 0.2
 
+env:
+  variables:
+    IMAGE_REPO_NAME: "2048-game-repo"
+    IMAGE_TAG: "latest"
+    CONTAINER_NAME: "2048-container"
+
 phases:
   pre_build:
     commands:
       - echo Logging in to Amazon ECR...
-      - aws ecr get-login-password --region us-east-2 | docker login --username AWS --password-stdin 619544673131.dkr.ecr.us-east-2.amazonaws.com/2048-game-repo
+      - AWS_ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
+      - ECR_REGISTRY=${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_DEFAULT_REGION}.amazonaws.com
+      - REPOSITORY_URI=${ECR_REGISTRY}/${IMAGE_REPO_NAME}
+      - aws ecr get-login-password --region $AWS_DEFAULT_REGION | docker login --username AWS --password-stdin $ECR_REGISTRY
+
   build:
     commands:
       - echo Building the Docker image...
-      - docker build -t 619544673131.dkr.ecr.us-east-2.amazonaws.com/2048-game-repo:latest .
+      - docker build -t $IMAGE_REPO_NAME:$IMAGE_TAG .
       - echo Tagging the Docker image...
-      - docker tag 2048-game:latest 619544673131.dkr.ecr.us-east-2.amazonaws.com/2048-game-repo:latest
+      - docker tag $IMAGE_REPO_NAME:$IMAGE_TAG $REPOSITORY_URI:$IMAGE_TAG
+
   post_build:
     commands:
       - echo Pushing the Docker image to Amazon ECR...
-      - docker push 619544673131.dkr.ecr.us-east-2.amazonaws.com/2048-game-repo:latest
-      - echo Creating imagedefinitions.json file for ECS deployment...
-      - echo '[{"name":"2048-container","imageUri":"619544673131.dkr.ecr.us-east-2.amazonaws.com/2048-game-repo:latest"}]' > imagedefinitions.json
+      - docker push $REPOSITORY_URI:$IMAGE_TAG
+      - echo Creating imagedefinitions.json...
+      - printf '[{"name":"%s","imageUri":"%s"}]' "$CONTAINER_NAME" "$REPOSITORY_URI:$IMAGE_TAG" > imagedefinitions.json
+      - cat imagedefinitions.json
+
 artifacts:
   files:
     - imagedefinitions.json
