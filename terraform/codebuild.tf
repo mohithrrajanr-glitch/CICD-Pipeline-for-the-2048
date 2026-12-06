@@ -6,7 +6,7 @@ resource "aws_codebuild_project" "game" {
   service_role = aws_iam_role.codebuild_role.arn
 
   artifacts {
-    type = "NO_ARTIFACTS"
+    type = "CODEPIPELINE"
   }
 
   environment {
@@ -37,20 +37,12 @@ resource "aws_codebuild_project" "game" {
   }
 
   source {
-    type      = "GITHUB"
-    location  = var.github_repo_url
+    type      = "CODEPIPELINE"
     buildspec = "buildspec.yml"
-
-    auth {
-      type     = "CODECONNECTIONS"
-      resource = var.github_connection_arn
-    }
   }
-
-  source_version = var.branch_name
 
   depends_on = [
     aws_iam_role_policy.codebuild_policy,
-    aws_iam_role_policy.github_connection_policy
+    aws_iam_role_policy.codebuild_artifacts
   ]
 }

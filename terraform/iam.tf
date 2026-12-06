@@ -99,3 +99,129 @@ resource "aws_iam_role_policy" "github_connection_policy" {
     ]
   })
 }
+#codebuild artifacts role 
+resource "aws_iam_role_policy" "codebuild_artifacts" {
+  name = "2048-codebuild-artifacts-policy"
+  role = aws_iam_role.codebuild_role.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+
+    Statement = [
+      {
+        Effect = "Allow"
+        Action = [
+          "s3:GetBucketLocation",
+          "s3:GetBucketAcl"
+        ]
+        Resource = aws_s3_bucket.pipeline_artifacts.arn
+      },
+      {
+        Effect = "Allow"
+        Action = [
+          "s3:GetObject",
+          "s3:GetObjectVersion",
+          "s3:PutObject"
+        ]
+        Resource = "${aws_s3_bucket.pipeline_artifacts.arn}/*"
+      }
+    ]
+  })
+}
+# Allow CodePipeline to access Iam role
+resource "aws_iam_role" "codepipeline" {
+  name = "2048-codepipeline-role"
+
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+
+    Statement = [{
+      Effect = "Allow"
+
+      Principal = {
+        Service = "codepipeline.amazonaws.com"
+      }
+
+      Action = "sts:AssumeRole"
+    }]
+  })
+}
+#CodePipeline permissions grants CodePipeline permissions to orchestrate the build and deployment
+resource "aws_iam_role_policy" "codepipeline" {
+  name = "2048-codepipeline-policy"
+  role = aws_iam_role.codepipeline.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+
+    Statement = [
+      {
+        Sid    = "S3BucketAccess"
+        Effect = "Allow"
+        Action = [
+          "s3:GetBucketVersioning",
+          "s3:GetBucketLocation",
+          "s3:GetBucketAcl"
+        ]
+        Resource = aws_s3_bucket.pipeline_artifacts.arn
+      },
+      {
+        Sid    = "S3ArtifactAccess"
+        Effect = "Allow"
+        Action = [
+          "s3:GetObject",
+          "s3:GetObjectVersion",
+          "s3:PutObject"
+        ]
+        Resource = "${aws_s3_bucket.pipeline_artifacts.arn}/*"
+      },
+      {
+        Sid    = "GitHubConnection"
+        Effect = "Allow"
+        Action = [
+          "codestar-connections:UseConnection",
+          "codeconnections:UseConnection"
+        ]
+        Resource = aws_codeconnections_connection.github.arn
+      },
+      {
+        Sid    = "CodeBuildAccess"
+        Effect = "Allow"
+        Action = [
+          "codebuild:StartBuild",
+          "codebuild:BatchGetBuilds"
+        ]
+        Resource = aws_codebuild_project.game.arn
+      },
+      {
+        Sid    = "ECSDeployment"
+        Effect = "Allow"
+        Action = [
+          "ecs:DescribeServices",
+          "ecs:DescribeTaskDefinition",
+          "ecs:DescribeTasks",
+          "ecs:ListTasks",
+          "ecs:RegisterTaskDefinition",
+          "ecs:UpdateService",
+          "ecs:TagResource"
+        ]
+        Resource = "*"
+      },
+      {
+        Sid    = "PassECSRoles"
+        Effect = "Allow"
+        Action = "iam:PassRole"
+
+        Resource = [
+          data.aws_iam_role.ecs_execution.arn
+        ]
+
+        Condition = {
+          StringEquals = {
+            "iam:PassedToService" = "ecs-tasks.amazonaws.com"
+          }
+        }
+      }
+    ]
+  })
+}

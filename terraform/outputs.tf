@@ -13,3 +13,15 @@ output "ecr_repository_uri" {
 output "codebuild_role_arn" {
   value = aws_iam_role.codebuild_role.arn
 }
+
+output "codepipeline_name" {
+  value = aws_codepipeline.game.name
+}
+
+output "github_connection_arn" {
+  value = aws_codeconnections_connection.github.arn
+}
+
+output "pipeline_artifact_bucket" {
+  value = aws_s3_bucket.pipeline_artifacts.bucket
+}
